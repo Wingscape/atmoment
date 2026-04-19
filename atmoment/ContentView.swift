@@ -9,52 +9,54 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-//        let images = Array (
-//            repeating: {
-//                VStack {
-//                    Image("Picture1").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
-//                    Image("Picture2").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
-//                    Image("Picture3").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
-//                }
-//            },
-//            count: 3
-//        )
+        let images = [
+            "Picture1", "Picture2", "Picture3",
+            "Picture4", "Picture5", "Picture6",
+            "Picture7", "Picture8"
+        ]
         
-        ScrollView {
-            LazyVGrid(columns: [.init(.adaptive(minimum: 416), spacing: 24, alignment: .top)], spacing: 24) {
-                VStack {
-                    Image("Picture1").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
-                    Image("Picture2").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
-                    Image("Picture3").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
+        GeometryReader { geometry in
+            let columnCount = max(1, Int(geometry.size.width / 416))
+            
+            ScrollView {
+                HStack(alignment: .top, spacing: 24) {
+                    ForEach(0..<columnCount, id: \.self) { columnIndex in
+                        VStack(spacing: 24) {
+                            ForEach(
+                                images.indices.filter { $0 % columnCount == columnIndex },
+                                id: \.self
+                            ) { index in
+                                Image(images[index])
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .cornerRadius(16)
+                                    .overlay(alignment: .bottomLeading) {
+                                        Text("Lorem Ipsum")
+                                            .bold(true)
+                                            .foregroundColor(.white)
+                                            .padding(.all, 20)
+                                    }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Your Memories")
+            .contentMargins(.horizontal, 72, for: .scrollContent)
+            .contentMargins(.top, 20, for: .scrollContent)
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("Delete", systemImage: "trash") {}
+                    Button("Add", systemImage: "plus") {}
                 }
                 
-                VStack {
-                    Image("Picture4").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
-                    Image("Picture5").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
-                    Image("Picture6").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit") {}
                 }
                 
-                VStack {
-                    Image("Picture7").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
-                    Image("Picture8").resizable().aspectRatio(contentMode: .fit).cornerRadius(16)
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Apply", systemImage: "checkmark") {}
                 }
-            }
-        }
-        .navigationTitle("Your Memories")
-        .contentMargins(.horizontal, 72, for: .scrollContent)
-        .contentMargins(.top, 20, for: .scrollContent)
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Delete", systemImage: "trash") {}
-                Button("Add", systemImage: "plus") {}
-            }
-            
-            ToolbarItem(placement: .primaryAction) {
-                Button("Edit") {}
-            }
-            
-            ToolbarItem(placement: .primaryAction) {
-                Button("Apply", systemImage: "checkmark") {}
             }
         }
     }
