@@ -5,7 +5,9 @@
 //  Created by Naufal Fatihul Ihsan on 31/03/26.
 //
 
+import UniformTypeIdentifiers
 import SwiftUI
+import AppKit
 
 struct ImageItem: Identifiable {
     let id = UUID()
@@ -14,14 +16,100 @@ struct ImageItem: Identifiable {
     let description: String
 }
 
+struct ImageCard: View {
+    @State private var isHovering = false
+    let item: ImageItem
+    
+    var body: some View {
+        Image(item.name)
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .cornerRadius(16)
+            .overlay() {
+                GeometryReader { geometry in
+                    ZStack(alignment: .bottomLeading) {
+                        Rectangle()
+                            .fill(.ultraThickMaterial)
+                            .frame(height: geometry.size.height * (isHovering ? 0.3 : 0.2))
+                            .mask {
+                                LinearGradient(
+                                    colors: [.white, .clear],
+                                    startPoint: .bottom,
+                                    endPoint: .top
+                                )
+                            }
+                            .cornerRadius(16)
+                        
+                        VStack(spacing: 8) {
+                            Spacer()
+                            Text(item.thumbnail)
+                                .font(.system(size: 26, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            
+                            if isHovering && !item.description.isEmpty {
+                                Text(String(item.description.prefix(120)) + "...")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundColor(.white)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        .padding(.all, 24)
+                    }
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: isHovering)
+            .onHover { hovering in
+                isHovering = hovering
+            }
+    }
+}
+
 struct ContentView: View {
+    @State private var images: [URL] = []
+    
+    func saveToMemoriesFolder(from sourceURL: URL) {
+        let fileManager = FileManager.default
+        
+        let memoriesURL = fileManager
+            .urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("memories")
+        
+        if !fileManager.fileExists(atPath: memoriesURL.path) {
+            do {
+                try fileManager.createDirectory(at: memoriesURL, withIntermediateDirectories: true)
+            } catch let error {
+                print(error.localizedDescription)
+            }
+        }
+        
+        let destinationURL = memoriesURL.appendingPathComponent(sourceURL.lastPathComponent)
+        try? fileManager.copyItem(at: sourceURL, to: destinationURL)
+        
+        images.append(destinationURL)
+    }
+    
+    func pickImages() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = [.jpeg, .png, .tiff]
+        
+        guard panel.runModal() == .OK else {return}
+        
+        for url in panel.urls {
+            saveToMemoriesFolder(from: url)
+        }
+    }
+    
     var body: some View {
         let images: [ImageItem] = [
             ImageItem(name: "Picture1", thumbnail: "Lorem Ipsum", description: ""),
-            ImageItem(name: "Picture2", thumbnail: "Lorem Ipsum", description: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc interdum, odio a faucibus blandit, ligula nisi facilisis neque, volutpat porttitor leo urna a turpis. Fusce ligula elit, euismod a malesuada eu, congue convallis sem. Pellentesque cursus eros eget ante luctus, nec vulputa…"),
+            ImageItem(name: "Picture2", thumbnail: "Lorem Ipsum", description: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc interdum, odio a faucibus blandit, ligula nisi facilisis neque, volutpat porttitor leo urna a turpis. Fusce ligula elit, euismod a malesuada eu, congue convallis sem. Pellentesque cursus eros eget ante luctus, nec vulput"),
             ImageItem(name: "Picture3", thumbnail: "Lorem Ipsum", description: "Cras ut egestas ligula. Quisque ut enim tortor. Duis enim magna, sodales et orci eget, mollis elementum mauris."),
             ImageItem(name: "Picture4", thumbnail: "Lorem Ipsum", description: ""),
-            ImageItem(name: "Picture5", thumbnail: "Lorem Ipsum", description: "Lorem ipsum dolor sit amet, consectetur adipiscing…"),
+            ImageItem(name: "Picture5", thumbnail: "Lorem Ipsum", description: "Lorem ipsum dolor sit amet, consectetur adipiscing vivamus quis orci sagittis, dictum neque scelerisque, interdum tellus."),
             ImageItem(name: "Picture6", thumbnail: "Lorem Ipsum", description: ""),
             ImageItem(name: "Picture7", thumbnail: "Lorem Ipsum", description: ""),
             ImageItem(name: "Picture8", thumbnail: "Lorem Ipsum", description: ""),
@@ -38,39 +126,7 @@ struct ContentView: View {
                                 images.indices.filter { $0 % columnCount == columnIndex },
                                 id: \.self
                             ) { index in
-                                Image(images[index].name)
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fit)
-                                    .cornerRadius(16)
-                                    .overlay() {
-                                        GeometryReader { geometry in
-                                            ZStack(alignment: .bottomLeading) {
-                                                LinearGradient(
-                                                    colors: [.black.opacity(0.7), .clear],
-                                                    startPoint: .bottom,
-                                                    endPoint: .top
-                                                )
-                                                .frame(height: geometry.size.height * 0.25)
-                                                
-                                                VStack(spacing: 8) {
-                                                    Spacer()
-                                                    Text(images[index].thumbnail)
-                                                        .font(.system(size: 26, weight: .bold))
-                                                        .foregroundColor(.white)
-                                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                                    
-                                                    if !images[index].description.isEmpty {
-                                                        Text(images[index].description)
-                                                            .font(.system(size: 13, weight: .semibold))
-                                                            .foregroundColor(.white)
-                                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                                    }
-                                                }
-                                                .padding(.all, 24)
-                                            }
-                                            
-                                        }
-                                    }
+                                ImageCard(item: images[index])
                             }
                         }
                     }
@@ -81,16 +137,18 @@ struct ContentView: View {
             .contentMargins(.top, 20, for: .scrollContent)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Delete", systemImage: "trash") {}
-                    Button("Add", systemImage: "plus") {}
+                    Button("Delete", systemImage: "trash") {}.disabled(true)
+                    Button("Add", systemImage: "plus") {
+                        pickImages()
+                    }
                 }
                 
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Edit") {}
+                    Button("Edit") {}.disabled(true)
                 }
                 
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Apply", systemImage: "checkmark") {}
+                    Button("Apply", systemImage: "checkmark") {}.disabled(true)
                 }
             }
         }
