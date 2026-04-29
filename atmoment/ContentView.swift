@@ -9,59 +9,110 @@ import UniformTypeIdentifiers
 import SwiftUI
 import AppKit
 
-struct ImageItem: Identifiable {
-    let id = UUID()
-    let name: String
-    let thumbnail: String
-    let description: String
-}
+//struct ImageItem: Identifiable {
+//    let id = UUID()
+//    let name: String
+//    let thumbnail: String
+//    let description: String
+//}
+//
+//struct ImageCard: View {
+//    @State private var isHovering = false
+//    let item: ImageItem
+//    
+//    var body: some View {
+//        Image(item.name)
+//            .resizable()
+//            .aspectRatio(contentMode: .fit)
+//            .cornerRadius(16)
+//            .overlay() {
+//                GeometryReader { geometry in
+//                    ZStack(alignment: .bottomLeading) {
+//                        Rectangle()
+//                            .fill(.ultraThickMaterial)
+//                            .frame(height: geometry.size.height * (isHovering ? 0.3 : 0.2))
+//                            .mask {
+//                                LinearGradient(
+//                                    colors: [.white, .clear],
+//                                    startPoint: .bottom,
+//                                    endPoint: .top
+//                                )
+//                            }
+//                            .cornerRadius(16)
+//                        
+//                        VStack(spacing: 8) {
+//                            Spacer()
+//                            Text(item.thumbnail)
+//                                .font(.system(size: 26, weight: .bold))
+//                                .foregroundColor(.white)
+//                                .frame(maxWidth: .infinity, alignment: .leading)
+//                            
+//                            if isHovering && !item.description.isEmpty {
+//                                Text(String(item.description.prefix(120)) + "...")
+//                                    .font(.system(size: 13, weight: .semibold))
+//                                    .foregroundColor(.white)
+//                                    .frame(maxWidth: .infinity, alignment: .leading)
+//                            }
+//                        }
+//                        .padding(.all, 24)
+//                    }
+//                }
+//            }
+//            .animation(.easeInOut(duration: 0.2), value: isHovering)
+//            .onHover { hovering in
+//                isHovering = hovering
+//            }
+//    }
+//}
 
 struct ImageCard: View {
+    let url: URL
     @State private var isHovering = false
-    let item: ImageItem
+    @State private var image: NSImage? = nil
     
     var body: some View {
-        Image(item.name)
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .cornerRadius(16)
-            .overlay() {
-                GeometryReader { geometry in
-                    ZStack(alignment: .bottomLeading) {
-                        Rectangle()
-                            .fill(.ultraThickMaterial)
-                            .frame(height: geometry.size.height * (isHovering ? 0.3 : 0.2))
-                            .mask {
-                                LinearGradient(
-                                    colors: [.white, .clear],
-                                    startPoint: .bottom,
-                                    endPoint: .top
-                                )
-                            }
-                            .cornerRadius(16)
-                        
-                        VStack(spacing: 8) {
-                            Spacer()
-                            Text(item.thumbnail)
-                                .font(.system(size: 26, weight: .bold))
-                                .foregroundColor(.white)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            
-                            if isHovering && !item.description.isEmpty {
-                                Text(String(item.description.prefix(120)) + "...")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(.white)
+        Group {
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .cornerRadius(16)
+                    .overlay() {
+                        GeometryReader { geometry in
+                            ZStack(alignment: .bottomLeading) {
+                                Rectangle()
+                                    .fill(.ultraThickMaterial)
+                                    .frame(height: geometry.size.height * (isHovering ? 0.3 : 0.2))
+                                    .mask {
+                                        LinearGradient(
+                                            colors: [.white, .clear],
+                                            startPoint: .bottom,
+                                            endPoint: .top
+                                        )
+                                    }
+                                    .cornerRadius(16)
+                                
+                                Text(url.deletingPathExtension().lastPathComponent)
+                                    .font(.system(size: 26, weight: .bold))
+                                    .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.all, 24)
                             }
                         }
-                        .padding(.all, 24)
                     }
-                }
+                    .animation(.easeInOut(duration: 0.2), value: isHovering)
+                    .onHover { hovering in
+                        isHovering = hovering
+                    }
+            } else {
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(.quaternary)
+                    .aspectRatio(1, contentMode: .fit)
             }
-            .animation(.easeInOut(duration: 0.2), value: isHovering)
-            .onHover { hovering in
-                isHovering = hovering
-            }
+        }
+        .onAppear {
+            image = NSImage(contentsOf: url)
+        }
     }
 }
 
@@ -104,16 +155,16 @@ struct ContentView: View {
     }
     
     var body: some View {
-        let images: [ImageItem] = [
-            ImageItem(name: "Picture1", thumbnail: "Lorem Ipsum", description: ""),
-            ImageItem(name: "Picture2", thumbnail: "Lorem Ipsum", description: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc interdum, odio a faucibus blandit, ligula nisi facilisis neque, volutpat porttitor leo urna a turpis. Fusce ligula elit, euismod a malesuada eu, congue convallis sem. Pellentesque cursus eros eget ante luctus, nec vulput"),
-            ImageItem(name: "Picture3", thumbnail: "Lorem Ipsum", description: "Cras ut egestas ligula. Quisque ut enim tortor. Duis enim magna, sodales et orci eget, mollis elementum mauris."),
-            ImageItem(name: "Picture4", thumbnail: "Lorem Ipsum", description: ""),
-            ImageItem(name: "Picture5", thumbnail: "Lorem Ipsum", description: "Lorem ipsum dolor sit amet, consectetur adipiscing vivamus quis orci sagittis, dictum neque scelerisque, interdum tellus."),
-            ImageItem(name: "Picture6", thumbnail: "Lorem Ipsum", description: ""),
-            ImageItem(name: "Picture7", thumbnail: "Lorem Ipsum", description: ""),
-            ImageItem(name: "Picture8", thumbnail: "Lorem Ipsum", description: ""),
-        ]
+//        let images: [ImageItem] = [
+//            ImageItem(name: "Picture1", thumbnail: "Lorem Ipsum", description: ""),
+//            ImageItem(name: "Picture2", thumbnail: "Lorem Ipsum", description: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nunc interdum, odio a faucibus blandit, ligula nisi facilisis neque, volutpat porttitor leo urna a turpis. Fusce ligula elit, euismod a malesuada eu, congue convallis sem. Pellentesque cursus eros eget ante luctus, nec vulput"),
+//            ImageItem(name: "Picture3", thumbnail: "Lorem Ipsum", description: "Cras ut egestas ligula. Quisque ut enim tortor. Duis enim magna, sodales et orci eget, mollis elementum mauris."),
+//            ImageItem(name: "Picture4", thumbnail: "Lorem Ipsum", description: ""),
+//            ImageItem(name: "Picture5", thumbnail: "Lorem Ipsum", description: "Lorem ipsum dolor sit amet, consectetur adipiscing vivamus quis orci sagittis, dictum neque scelerisque, interdum tellus."),
+//            ImageItem(name: "Picture6", thumbnail: "Lorem Ipsum", description: ""),
+//            ImageItem(name: "Picture7", thumbnail: "Lorem Ipsum", description: ""),
+//            ImageItem(name: "Picture8", thumbnail: "Lorem Ipsum", description: ""),
+//        ]
         
         GeometryReader { geometry in
             let columnCount = max(1, Int(geometry.size.width / 416))
@@ -126,7 +177,7 @@ struct ContentView: View {
                                 images.indices.filter { $0 % columnCount == columnIndex },
                                 id: \.self
                             ) { index in
-                                ImageCard(item: images[index])
+                                ImageCard(url: images[index])
                             }
                         }
                     }
