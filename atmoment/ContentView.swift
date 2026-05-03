@@ -119,12 +119,15 @@ struct ImageCard: View {
 struct ContentView: View {
     @State private var images: [URL] = []
     
+    func memoriesFolder() -> URL {
+        FileManager.default
+            .urls(for : .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("memories")
+    }
+    
     func saveToMemoriesFolder(from sourceURL: URL) {
         let fileManager = FileManager.default
-        
-        let memoriesURL = fileManager
-            .urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("memories")
+        let memoriesURL = memoriesFolder()
         
         if !fileManager.fileExists(atPath: memoriesURL.path) {
             do {
@@ -152,6 +155,24 @@ struct ContentView: View {
         for url in panel.urls {
             saveToMemoriesFolder(from: url)
         }
+    }
+    
+    func loadImagesFromDisk() {
+        let memoriesURL = memoriesFolder()
+        
+        guard let contents = try? FileManager.default.contentsOfDirectory(
+            at: memoriesURL,
+            includingPropertiesForKeys: [.creationDateKey],
+            options: .skipsHiddenFiles
+        ) else { return }
+        
+        images = contents
+            .filter { ["jpg", "jpeg", "png", "heic", "riff"].contains($0.pathExtension.lowercased()) }
+            .sorted {
+                let date0 = (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+                let date1 = (try? $1.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+                return date0 > date1
+            }
     }
     
     var body: some View {
@@ -183,25 +204,28 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationTitle("Your Memories")
-            .contentMargins(.horizontal, 72, for: .scrollContent)
-            .contentMargins(.top, 20, for: .scrollContent)
-            .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Delete", systemImage: "trash") {}.disabled(true)
-                    Button("Add", systemImage: "plus") {
-                        pickImages()
-                    }
-                }
-                
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Edit") {}.disabled(true)
-                }
-                
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Apply", systemImage: "checkmark") {}.disabled(true)
+        }
+        .navigationTitle("Your Memories")
+        .contentMargins(.horizontal, 72, for: .scrollContent)
+        .contentMargins(.top, 20, for: .scrollContent)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Delete", systemImage: "trash") {}.disabled(true)
+                Button("Add", systemImage: "plus") {
+                    pickImages()
                 }
             }
+            
+            ToolbarItem(placement: .primaryAction) {
+                Button("Edit") {}.disabled(true)
+            }
+            
+            ToolbarItem(placement: .primaryAction) {
+                Button("Apply", systemImage: "checkmark") {}.disabled(true)
+            }
+        }
+        .onAppear {
+            loadImagesFromDisk()
         }
     }
 }
