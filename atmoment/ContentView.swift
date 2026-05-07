@@ -67,6 +67,8 @@ import AppKit
 
 struct ImageCard: View {
     let url: URL
+    var isSelected: Bool = false
+    
     @State private var isHovering = false
     @State private var image: NSImage? = nil
     
@@ -77,7 +79,7 @@ struct ImageCard: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .cornerRadius(16)
-                    .overlay() {
+                    .overlay {
                         GeometryReader { geometry in
                             ZStack(alignment: .bottomLeading) {
                                 Rectangle()
@@ -100,7 +102,12 @@ struct ImageCard: View {
                             }
                         }
                     }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(.blue, lineWidth: isSelected ? 4 : 0)
+                    }
                     .animation(.easeInOut(duration: 0.2), value: isHovering)
+                    .animation(.easeInOut(duration: 0.15), value: isSelected)
                     .onHover { hovering in
                         isHovering = hovering
                     }
@@ -116,8 +123,37 @@ struct ImageCard: View {
     }
 }
 
+struct EmptyStateView: View {
+    let onAdd: () -> Void
+    
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.system(size: 64))
+                .foregroundStyle(.quaternary)
+            
+            Text("No Memories Yet")
+                .font(.title2)
+                .fontWeight(.semibold)
+            
+            Text("Add your first images to get started")
+                .font(.body)
+                .foregroundStyle(.secondary)
+            
+            Button("Add Images") {
+                onAdd()
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 struct ContentView: View {
     @State private var images: [URL] = []
+    @State private var selectedURL: URL? = nil
+    @State private var selectedURLs: Set<URL> = []
     
     func memoriesFolder() -> URL {
         FileManager.default
@@ -175,6 +211,15 @@ struct ContentView: View {
             }
     }
     
+    func deleteSelected() {
+        for url in selectedURLs {
+            try? FileManager.default.removeItem(at: url)
+        }
+        
+        images.removeAll { selectedURLs.contains($0) }
+        selectedURLs.removeAll()
+    }
+    
     var body: some View {
 //        let images: [ImageItem] = [
 //            ImageItem(name: "Picture1", thumbnail: "Lorem Ipsum", description: ""),
@@ -188,17 +233,34 @@ struct ContentView: View {
 //        ]
         
         GeometryReader { geometry in
-            let columnCount = max(1, Int(geometry.size.width / 416))
-            
-            ScrollView {
-                HStack(alignment: .top, spacing: 24) {
-                    ForEach(0..<columnCount, id: \.self) { columnIndex in
-                        VStack(spacing: 24) {
-                            ForEach(
-                                images.indices.filter { $0 % columnCount == columnIndex },
-                                id: \.self
-                            ) { index in
-                                ImageCard(url: images[index])
+            if images.isEmpty {
+                EmptyStateView {
+                    pickImages()
+                }
+            } else {
+                let columnCount = max(1, Int(geometry.size.width / 416))
+                
+                ScrollView {
+                    HStack(alignment: .top, spacing: 24) {
+                        ForEach(0..<columnCount, id: \.self) { columnIndex in
+                            VStack(spacing: 24) {
+                                ForEach(
+                                    images.indices.filter { $0 % columnCount == columnIndex },
+                                    id: \.self
+                                ) { index in
+                                    ImageCard(
+                                        url: images[index],
+                                        isSelected: selectedURLs.contains(images[index])
+                                    )
+                                    .onTapGesture {
+//                                        selectedURL = images[index]
+                                        if selectedURLs.contains(images[index]) {
+                                            selectedURLs.remove(images[index])
+                                        } else {
+                                            selectedURLs.insert(images[index])
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -210,7 +272,10 @@ struct ContentView: View {
         .contentMargins(.top, 20, for: .scrollContent)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button("Delete", systemImage: "trash") {}.disabled(true)
+                Button("Delete", systemImage: "trash") {
+                    deleteSelected()
+                }.disabled(selectedURLs.isEmpty)
+                
                 Button("Add", systemImage: "plus") {
                     pickImages()
                 }
@@ -221,10 +286,14 @@ struct ContentView: View {
             }
             
             ToolbarItem(placement: .primaryAction) {
-                Button("Apply", systemImage: "checkmark") {}.disabled(true)
+                Button("Apply", systemImage: "checkmark") {}
+                    .disabled(true)
+//                    .buttonStyle(.borderedProminent)
             }
         }
         .onAppear {
+            // TODO: everytime data is added through image picker, this code will also load the image,
+            // result unnecessary steps cause the data is already appended in the list of image
             loadImagesFromDisk()
         }
     }
