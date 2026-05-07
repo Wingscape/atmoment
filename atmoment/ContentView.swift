@@ -212,6 +212,7 @@ struct ContentView: View {
     }
     
     func deleteSelected() {
+        // TODO: it deletes the wrong images
         for url in selectedURLs {
             try? FileManager.default.removeItem(at: url)
         }
@@ -287,7 +288,7 @@ struct ContentView: View {
             
             ToolbarItem(placement: .primaryAction) {
                 Button("Apply", systemImage: "checkmark") {}
-                    .disabled(true)
+                    .disabled(selectedURLs.isEmpty)
 //                    .buttonStyle(.borderedProminent)
             }
         }
@@ -295,6 +296,12 @@ struct ContentView: View {
             // TODO: everytime data is added through image picker, this code will also load the image,
             // result unnecessary steps cause the data is already appended in the list of image
             loadImagesFromDisk()
+        }
+        .dropDestination(for: URL.self) { droppedURLs, _ in
+            for url in droppedURLs {
+                saveToMemoriesFolder(from: url)
+            }
+            return true
         }
     }
 }
