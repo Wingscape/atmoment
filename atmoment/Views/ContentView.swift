@@ -154,6 +154,7 @@ struct ContentView: View {
     @State private var images: [URL] = []
     @State private var selectedURL: URL? = nil
     @State private var selectedURLs: Set<URL> = []
+    @State private var path = NavigationPath()
     
     func memoriesFolder() -> URL {
         FileManager.default
@@ -232,34 +233,41 @@ struct ContentView: View {
 //            ImageItem(name: "Picture7", thumbnail: "Lorem Ipsum", description: ""),
 //            ImageItem(name: "Picture8", thumbnail: "Lorem Ipsum", description: ""),
 //        ]
-        
-        GeometryReader { geometry in
-            if images.isEmpty {
-                EmptyStateView {
-                    pickImages()
-                }
-            } else {
-                let columnCount = max(1, Int(geometry.size.width / 416))
-                
-                ScrollView {
-                    HStack(alignment: .top, spacing: 24) {
-                        ForEach(0..<columnCount, id: \.self) { columnIndex in
-                            VStack(spacing: 24) {
-                                ForEach(
-                                    images.indices.filter { $0 % columnCount == columnIndex },
-                                    id: \.self
-                                ) { index in
-                                    ImageCard(
-                                        url: images[index],
-                                        isSelected: selectedURLs.contains(images[index])
-                                    )
-                                    .onTapGesture {
-//                                        selectedURL = images[index]
-                                        if selectedURLs.contains(images[index]) {
-                                            selectedURLs.remove(images[index])
-                                        } else {
-                                            selectedURLs.insert(images[index])
-                                        }
+        NavigationStack(path: $path) {
+            GeometryReader { geometry in
+                if images.isEmpty {
+                    EmptyStateView {
+                        pickImages()
+                    }
+                } else {
+                    let columnCount = max(1, Int(geometry.size.width / 416))
+                    
+                    ScrollView {
+                        HStack(alignment: .top, spacing: 24) {
+                            ForEach(0..<columnCount, id: \.self) { columnIndex in
+                                VStack(spacing: 24) {
+                                    ForEach(
+                                        images.indices.filter { $0 % columnCount == columnIndex },
+                                        id: \.self
+                                    ) { index in
+                                        ImageCard(
+                                            url: images[index],
+                                            isSelected: selectedURLs.contains(images[index])
+                                        )
+                                        .simultaneousGesture(
+                                            TapGesture(count: 2).onEnded {
+                                                path.append(images[index])
+                                            }
+                                        )
+                                        .simultaneousGesture(
+                                            TapGesture(count: 1).onEnded {
+                                                if selectedURLs.contains(images[index]) {
+                                                    selectedURLs.remove(images[index])
+                                                } else {
+                                                    selectedURLs.insert(images[index])
+                                                }
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -267,41 +275,44 @@ struct ContentView: View {
                     }
                 }
             }
-        }
-        .navigationTitle("Your Memories")
-        .contentMargins(.horizontal, 72, for: .scrollContent)
-        .contentMargins(.top, 20, for: .scrollContent)
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Delete", systemImage: "trash") {
-                    deleteSelected()
-                }.disabled(selectedURLs.isEmpty)
+            .navigationTitle("Your Memories")
+            .navigationDestination(for: URL.self) { url in
+                // TODO: it doesnt refresh when the images deleted
+                PhotoDetailView(url: url)
+            }
+            .contentMargins(.horizontal, 72, for: .scrollContent)
+            .contentMargins(.top, 20, for: .scrollContent)
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("Delete", systemImage: "trash") {
+                        deleteSelected()
+                    }.disabled(selectedURLs.isEmpty)
+                    
+                    Button("Add", systemImage: "plus") {
+                        pickImages()
+                    }
+                }
                 
-                Button("Add", systemImage: "plus") {
-                    pickImages()
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit") {}.disabled(true)
+                }
+                
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Apply", systemImage: "checkmark") {}
+                        .disabled(selectedURLs.isEmpty)
                 }
             }
-            
-            ToolbarItem(placement: .primaryAction) {
-                Button("Edit") {}.disabled(true)
+            .onAppear {
+                // TODO: everytime data is added through image picker, this code will also load the image,
+                // result unnecessary steps cause the data is already appended in the list of image
+                loadImagesFromDisk()
             }
-            
-            ToolbarItem(placement: .primaryAction) {
-                Button("Apply", systemImage: "checkmark") {}
-                    .disabled(selectedURLs.isEmpty)
-//                    .buttonStyle(.borderedProminent)
+            .dropDestination(for: URL.self) { droppedURLs, _ in
+                for url in droppedURLs {
+                    saveToMemoriesFolder(from: url)
+                }
+                return true
             }
-        }
-        .onAppear {
-            // TODO: everytime data is added through image picker, this code will also load the image,
-            // result unnecessary steps cause the data is already appended in the list of image
-            loadImagesFromDisk()
-        }
-        .dropDestination(for: URL.self) { droppedURLs, _ in
-            for url in droppedURLs {
-                saveToMemoriesFolder(from: url)
-            }
-            return true
         }
     }
 }
