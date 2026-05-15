@@ -156,6 +156,9 @@ struct ContentView: View {
     @State private var selectedURLs: Set<URL> = []
     @State private var path = NavigationPath()
     
+    @State private var memories: [MemoryImage] = []
+    @State private var selectedIDs: Set<String> = []
+    
     func memoriesFolder() -> URL {
         FileManager.default
             .urls(for : .documentDirectory, in: .userDomainMask)[0]
@@ -174,10 +177,27 @@ struct ContentView: View {
             }
         }
         
-        let destinationURL = memoriesURL.appendingPathComponent(sourceURL.lastPathComponent)
-        try? fileManager.copyItem(at: sourceURL, to: destinationURL)
+        var destinationURL = memoriesURL.appendingPathComponent(sourceURL.lastPathComponent)
         
-        images.append(destinationURL)
+        if fileManager.fileExists(atPath: destinationURL.path) {
+            let name = sourceURL.deletingPathExtension().lastPathComponent
+            let ext = sourceURL.pathExtension
+            destinationURL = memoriesURL.appendingPathComponent("\(name)_\(UUID().uuidString).\(ext)")
+        }
+        
+        do {
+            try fileManager.copyItem(at: sourceURL, to: destinationURL)
+            
+            let memory = MemoryImage(
+                title: sourceURL.deletingPathExtension().lastPathComponent,
+                originalPath: destinationURL.path
+            )
+            
+            try DatabaseManager.shared.insert(memory)
+            memories.insert(memory, at: 0)
+        } catch {
+            print("Failed to save: \(error)")
+        }
     }
     
     func pickImages() {
@@ -195,30 +215,19 @@ struct ContentView: View {
     }
     
     func loadImagesFromDisk() {
-        let memoriesURL = memoriesFolder()
-        
-        guard let contents = try? FileManager.default.contentsOfDirectory(
-            at: memoriesURL,
-            includingPropertiesForKeys: [.creationDateKey],
-            options: .skipsHiddenFiles
-        ) else { return }
-        
-        images = contents
-            .filter { ["jpg", "jpeg", "png", "heic", "riff"].contains($0.pathExtension.lowercased()) }
-            .sorted {
-                let date0 = (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-                let date1 = (try? $1.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-                return date0 > date1
-            }
+        memories = (try? DatabaseManager.shared.fetchAll()) ?? []
     }
     
     func deleteSelected() {
         // TODO: it deletes the wrong images
-        for url in selectedURLs {
-            try? FileManager.default.removeItem(at: url)
+        let toDelete = memories.filter { selectedURLs.contains(URL(fileURLWithPath: $0.originalPath)) }
+        
+        for memory in toDelete {
+            try? FileManager.default.removeItem(atPath: memory.originalPath)
+            try? DatabaseManager.shared.delete(id: memory.id)
         }
         
-        images.removeAll { selectedURLs.contains($0) }
+        memories.removeAll { toDelete.map(\.id).contains($0.id) }
         selectedURLs.removeAll()
     }
     
@@ -235,7 +244,7 @@ struct ContentView: View {
 //        ]
         NavigationStack(path: $path) {
             GeometryReader { geometry in
-                if images.isEmpty {
+                if memories.isEmpty {
                     EmptyStateView {
                         pickImages()
                     }
@@ -247,24 +256,24 @@ struct ContentView: View {
                             ForEach(0..<columnCount, id: \.self) { columnIndex in
                                 VStack(spacing: 24) {
                                     ForEach(
-                                        images.indices.filter { $0 % columnCount == columnIndex },
+                                        memories.indices.filter { $0 % columnCount == columnIndex },
                                         id: \.self
                                     ) { index in
                                         ImageCard(
-                                            url: images[index],
-                                            isSelected: selectedURLs.contains(images[index])
+                                            url: URL(fileURLWithPath: memories[index].originalPath),
+                                            isSelected: selectedIDs.contains(memories[index].id)
                                         )
                                         .simultaneousGesture(
                                             TapGesture(count: 2).onEnded {
-                                                path.append(images[index])
+                                                path.append(URL(fileURLWithPath: memories[index].originalPath))
                                             }
                                         )
                                         .simultaneousGesture(
                                             TapGesture(count: 1).onEnded {
-                                                if selectedURLs.contains(images[index]) {
-                                                    selectedURLs.remove(images[index])
+                                                if selectedIDs.contains(memories[index].id) {
+                                                    selectedIDs.remove(memories[index].id)
                                                 } else {
-                                                    selectedURLs.insert(images[index])
+                                                    selectedIDs.insert(memories[index].id)
                                                 }
                                             }
                                         )
@@ -286,7 +295,7 @@ struct ContentView: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button("Delete", systemImage: "trash") {
                         deleteSelected()
-                    }.disabled(selectedURLs.isEmpty)
+                    }.disabled(selectedIDs.isEmpty)
                     
                     Button("Add", systemImage: "plus") {
                         pickImages()
@@ -299,7 +308,7 @@ struct ContentView: View {
                 
                 ToolbarItem(placement: .primaryAction) {
                     Button("Apply", systemImage: "checkmark") {}
-                        .disabled(selectedURLs.isEmpty)
+                        .disabled(selectedIDs.isEmpty)
                 }
             }
             .onAppear {
